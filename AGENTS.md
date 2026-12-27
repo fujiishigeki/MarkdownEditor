@@ -8,8 +8,8 @@ Apache License, Version 2.0 (`LICENSE`).
   APIs newer than macOS 14 freely, but check them in the SDK's
   `SwiftUI.swiftinterface` before relying on them. Do not lower the
   target without updating `README.md` and re-checking 27-only APIs
-  (e.g. `findNavigator` is macOS 26+, `TextEditor(text:selection:)`
-  and `defaultWindowPlacement` macOS 15+).
+  (e.g. `findNavigator` and the `AttributedString` `TextEditor` are
+  macOS 26+, `defaultWindowPlacement` macOS 15+).
 - Structure and conventions follow the sibling `../DigitalClock`
   project ("DigitalClock pattern" below).
 
@@ -67,6 +67,20 @@ Apache License, Version 2.0 (`LICENSE`).
   `@concurrent` (the preview is parsed that way in `ContentView`,
   cancelled by `.task(id:)` on each edit). `MarkdownCore` stays
   nonisolated and `Sendable`.
+- The editor is `TextEditor(text: Binding<AttributedString>,
+  selection:)` holding plain Markdown (`EditorAttributes`, an empty
+  `attributedTextFormattingDefinition`, strips pasted formatting).
+  Syntax colors come from `MarkdownHighlighter` (core, line-based,
+  linear) and are drawn by `EditorHighlighter` as TextKit 2 rendering
+  attributes for the visible text only. Do not write styles into the
+  binding (SwiftUI then replaces the text: IME input is committed
+  mid-composition and Undo breaks) or into the text storage (every
+  keystroke converts them all back, ~0.5 s at 200 KB); store the
+  binding's value unchanged. `invalidateRenderingAttributes` alone
+  does not redraw — set the attributes directly. Such behavior can be
+  checked without the GUI by hosting the view in an offscreen
+  `NSWindow` and driving its `NSTextView` (`insertText`,
+  `setMarkedText`, `undoManager`, `cacheDisplay` for screenshots).
 - One `@Observable EditorSession` per window, owned by that window's
   `ContentView` and published with `.focusedSceneValue`; the menus
   read it via `@FocusedValue(\.editorSession)` and are disabled when

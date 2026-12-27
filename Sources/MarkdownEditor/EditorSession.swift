@@ -24,14 +24,25 @@ final class EditorSession {
     var exportDocument = MarkdownFileDocument()
     var pendingAction: PendingAction?
     var isShowingHelp = false
-    /// The editor's selection (`TextEditor(text:selection:)`).
-    var selection: TextSelection?
+    /// The editor's text (`TextEditor(text:selection:)` with an
+    /// `AttributedString`); its characters are `document.text`. Edit it
+    /// only through `editorTextDidChange(_:)`.
+    private(set) var editorText = AttributedString()
+    /// The editor's selection, as indices into `editorText`.
+    var editorSelection = AttributedTextSelection()
     /// The editor's find / replace bar (`findNavigator`).
     var isShowingFind = false
     var errorMessage: String?
 
     /// The window showing this session, set by `ContentView`.
-    @ObservationIgnored weak var window: NSWindow?
+    @ObservationIgnored weak var window: NSWindow? {
+        didSet {
+            highlighter.window = window
+            highlighter.invalidate(newDocument: true)
+        }
+    }
+    /// Paints syntax highlighting into the editor.
+    @ObservationIgnored let highlighter = EditorHighlighter()
     /// Runs after a save panel finishes saving (Save, then Open / Close).
     @ObservationIgnored private var afterExport: (() -> Void)?
 
@@ -42,28 +53,50 @@ final class EditorSession {
     }
 
     /// "Line 3, Column 5", plus the selected character count, for the
-    /// status bar. `nil` before the editor reports a selection.
-    var caretStatus: String? {
-        guard let selection else { return nil }
-        let text = document.text
-        let range: Range<String.Index>?
-        switch selection.indices {
-        case let .selection(single): range = single
-        case let .multiSelection(set): range = set.ranges.first
-        @unknown default: range = nil
+    /// status bar.
+    var caretStatus: String {
+        let text = editorText
+        let range: Range<AttributedString.Index>
+        switch editorSelection.indices(in: text) {
+        case let .insertionPoint(index):
+            range = index..<index
+        case let .ranges(set):
+            range = set.ranges.first ?? text.startIndex..<text.startIndex
         }
-        guard let range, range.upperBound <= text.endIndex,
-              let position = TextPosition(of: range.lowerBound, in: text)
-        else { return nil }
+        let position = TextPosition(
+            after: text.characters[..<range.lowerBound]
+        )
         var status = Localization.format(
             "Line %lld, Column %lld", position.line, position.column
         )
         if !range.isEmpty {
             status += " · " + Localization.format(
-                "%lld characters selected", text[range].count
+                "%lld characters selected", text.characters[range].count
             )
         }
         return status
+    }
+
+    /// Takes an edit from the editor. The value is stored exactly as
+    /// the editor sent it: changing it here would make SwiftUI replace
+    /// the editor's text (see `EditorHighlighter`).
+    func editorTextDidChange(_ newValue: AttributedString) {
+        editorText = newValue
+        let source = String(newValue.characters)
+        if source != document.text {
+            document.text = source
+        }
+        highlighter.scheduleUpdate()
+    }
+
+    /// Replaces the editor's text after the document was replaced
+    /// (a new window or an opened file).
+    private func reloadEditorText() {
+        editorText = AttributedString(document.text)
+        editorSelection = AttributedTextSelection(
+            insertionPoint: editorText.startIndex
+        )
+        highlighter.invalidate(newDocument: true)
     }
 
     // MARK: Registry (for Quit)
@@ -81,6 +114,10 @@ final class EditorSession {
         let text = Self.hasShownSample ? "" : SampleMarkdown.text
         Self.hasShownSample = true
         document = MarkdownDocument(text: text)
+        reloadEditorText()
+        highlighter.expectedText = { [weak self] in
+            self?.document.text ?? ""
+        }
     }
 
     func register() {
@@ -187,6 +224,7 @@ final class EditorSession {
         case let .success(url):
             do {
                 try document.open(from: url)
+                reloadEditorText()
             } catch {
                 errorMessage = error.localizedDescription
             }

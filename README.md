@@ -44,7 +44,10 @@ window with unsaved changes asks whether to save them first, and
 quitting asks for confirmation. The status bar shows the file name,
 whether there are unsaved changes, the caret's line and column (and
 the selection length), and the word, character, and line counts. The
-preview is parsed in the background, so typing never waits for it.
+editor colors Markdown syntax as you type (headings, emphasis, code,
+links, HTML, list and quote markers); pasted rich text becomes plain
+Markdown. The preview is parsed in the background, so typing never
+waits for it.
 
 ## Supported Markdown
 

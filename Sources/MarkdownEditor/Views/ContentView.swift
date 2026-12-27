@@ -142,13 +142,16 @@ struct ContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding([.top, .horizontal], 10)
+            // Plain Markdown in an AttributedString editor; syntax
+            // highlighting is painted by `EditorHighlighter`.
             TextEditor(
                 text: Binding(
-                    get: { session.document.text },
-                    set: { session.document.text = $0 }
+                    get: { session.editorText },
+                    set: { session.editorTextDidChange($0) }
                 ),
-                selection: binding(\.selection)
+                selection: binding(\.editorSelection)
             )
+            .attributedTextFormattingDefinition(EditorAttributes.self)
             .font(.system(.body, design: .monospaced))
             .findNavigator(isPresented: binding(\.isShowingFind))
             .writingToolsBehavior(.complete)
@@ -202,12 +205,10 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
             }
             Spacer()
-            if let caret = session.caretStatus {
-                Text(caret)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
+            Text(session.caretStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             Text(Localization.format(
                 "%lld words · %lld characters · %lld lines",
                 session.document.wordCount,

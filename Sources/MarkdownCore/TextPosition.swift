@@ -14,9 +14,14 @@ public struct TextPosition: Equatable, Sendable {
     /// the end (e.g. a stale selection from before an edit).
     public init?(of index: String.Index, in text: String) {
         guard index <= text.endIndex else { return nil }
+        self.init(after: text[..<index])
+    }
+
+    /// The position just after `prefix`, the text before the caret.
+    public init(after prefix: some Sequence<Character>) {
         var line = 1
         var column = 1
-        for character in text[..<index] {
+        for character in prefix {
             if character.isNewline {
                 line += 1
                 column = 1
