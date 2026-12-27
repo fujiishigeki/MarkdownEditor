@@ -107,10 +107,9 @@ levels and inline nesting deeper than 64 levels are left as text.
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See the `LICENSE`
-file for the full text.
+Markdown Editor is licensed under the [MIT License](LICENSE).
 
-Third-party data (not covered by the Apache License):
+The following third-party data retains its original licenses.
 
 - `Tests/MarkdownCoreTests/Resources/commonmark-spec-0.31.2.json` is
   derived from the CommonMark Spec by John MacFarlane, and

@@ -2,7 +2,7 @@
 
 A SwiftUI macOS app (Markdown viewer + editor) built with Swift Package
 Manager. No `.xcodeproj`, no external dependencies. Licensed under the
-Apache License, Version 2.0 (`LICENSE`).
+MIT License (`LICENSE`).
 
 - macOS 27 only (`swift-tools-version: 6.4`, `.macOS(.v27)`). Use
   APIs newer than macOS 14 freely, but check them in the SDK's
