@@ -8,18 +8,32 @@ import Observation
 @MainActor
 @Observable
 public final class MarkdownDocument {
-    public var text: String
+    /// Observation and preview updates must see normalization changes.
+    public struct Snapshot: Equatable, Sendable {
+        public let text: String
+
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.text.utf8.elementsEqual(rhs.text.utf8)
+        }
+    }
+
+    public private(set) var snapshot: Snapshot
+    public var text: String {
+        get { snapshot.text }
+        set { snapshot = Snapshot(text: newValue) }
+    }
     public private(set) var fileURL: URL?
-    private var savedText: String
+    private var saved: Snapshot
 
     /// A clean, untitled document (the sample text by default).
     public init(text: String = SampleMarkdown.text) {
-        self.text = text
-        self.savedText = text
+        let initial = Snapshot(text: text)
+        snapshot = initial
+        saved = initial
         self.fileURL = nil
     }
 
-    public var isDirty: Bool { text != savedText }
+    public var isDirty: Bool { snapshot != saved }
 
     public var title: String {
         fileURL?.lastPathComponent ?? "Untitled.md"
@@ -50,14 +64,14 @@ public final class MarkdownDocument {
 
     public func newDocument() {
         text = ""
-        savedText = ""
+        saved = snapshot
         fileURL = nil
     }
 
     public func open(from url: URL) throws {
         let content = try String(contentsOf: url, encoding: .utf8)
         text = content
-        savedText = content
+        saved = snapshot
         fileURL = url
     }
 
@@ -78,6 +92,6 @@ public final class MarkdownDocument {
     /// since that snapshot stay dirty.
     public func didSave(_ savedText: String, to url: URL) {
         fileURL = url
-        self.savedText = savedText
+        saved = Snapshot(text: savedText)
     }
 }

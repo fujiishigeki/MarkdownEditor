@@ -23,6 +23,7 @@
 "No Preview" = "No Preview";
 "Enter Markdown in the editor on the left." =
     "Enter Markdown in the editor on the left.";
+"Table preview truncated" = "Table preview truncated";
 "Image" = "Image";
 "Do you want to save the changes made to the document “%@”?" =
     "Do you want to save the changes made to the document “%@”?";

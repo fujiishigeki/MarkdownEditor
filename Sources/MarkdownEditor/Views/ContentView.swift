@@ -169,7 +169,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 320)
-        .task(id: session.document.text) {
+        .task(id: session.document.snapshot) {
             await updatePreview(for: session.document.text)
         }
     }

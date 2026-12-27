@@ -56,7 +56,7 @@ public enum MarkdownTableAlignment: Equatable, Sendable {
 public struct MarkdownTable: Equatable, Sendable {
     public var alignments: [MarkdownTableAlignment]
     public var header: [[MarkdownInline]]
-    /// Every row has exactly `header.count` cells.
+    /// Short rows omit implicit trailing empty cells.
     public var rows: [[[MarkdownInline]]]
 
     public init(
