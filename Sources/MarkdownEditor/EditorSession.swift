@@ -173,7 +173,7 @@ final class EditorSession {
     func saveAndContinue() {
         guard let action = pendingAction else { return }
         pendingAction = nil
-        save { [weak self] in self?.perform(action) }
+        save { [weak self] in self?.perform(action, afterSave: true) }
     }
 
     /// "Don't Save" in the unsaved-changes dialog.
@@ -187,11 +187,15 @@ final class EditorSession {
         pendingAction = nil
     }
 
-    private func perform(_ action: PendingAction) {
+    private func perform(_ action: PendingAction, afterSave: Bool = false) {
         // Let the dialog finish dismissing before presenting a panel or
         // closing the window.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            if afterSave && document.isDirty {
+                pendingAction = action
+                return
+            }
             switch action {
             case .open: isImporting = true
             case .close: window?.close()

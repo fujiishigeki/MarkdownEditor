@@ -150,8 +150,9 @@ public enum MarkdownHTMLRenderer {
             output.append("<tbody>\n")
             for row in table.rows {
                 output.append("<tr>\n")
-                for (index, inlines) in row.enumerated() {
-                    output.append(cell("td", index, inlines))
+                for index in table.header.indices {
+                    let content = index < row.count ? row[index] : []
+                    output.append(cell("td", index, content))
                 }
                 output.append("</tr>\n")
             }

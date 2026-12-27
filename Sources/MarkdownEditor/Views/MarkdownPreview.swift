@@ -172,21 +172,33 @@ private struct ListBlockView: View {
 private struct TableBlockView: View {
     let table: MarkdownTable
 
+    // Grid fills short rows implicitly. Bound its rectangular layout.
+    private var columnCount: Int { min(table.header.count, 10_000) }
+    private var rowCount: Int {
+        min(table.rows.count, 10_000 / max(1, columnCount) - 1)
+    }
+
     var body: some View {
+        if columnCount < table.header.count || rowCount < table.rows.count {
+            Text(Localization.text("Table preview truncated"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
         ScrollView(.horizontal, showsIndicators: false) {
             Grid(
                 alignment: .leading, horizontalSpacing: 16,
                 verticalSpacing: 6
             ) {
                 GridRow {
-                    ForEach(Array(table.header.enumerated()), id: \.offset) {
-                        index, cell in
-                        InlineContentView(inlines: cell, font: .body.bold())
+                    ForEach(0..<columnCount, id: \.self) { index in
+                        InlineContentView(
+                            inlines: table.header[index], font: .body.bold()
+                        )
                             .gridColumnAlignment(alignment(index))
                     }
                 }
-                ForEach(Array(table.rows.enumerated()), id: \.offset) {
-                    _, row in
+                ForEach(0..<rowCount, id: \.self) { index in
+                    let row = table.rows[index]
                     Divider()
                         .gridCellUnsizedAxes(.horizontal)
                     GridRow {
@@ -534,15 +546,27 @@ private struct InlineRenderer {
 /// Loads and caches images by URL for the preview.
 private final class ImageCache {
     static let shared = ImageCache()
-    private var images: [URL: NSImage] = [:]
+    private let images = NSCache<NSURL, NSImage>()
+    private let budget = 64 * 1024 * 1024
 
-    func image(for url: URL) -> NSImage? { images[url] }
+    private init() {
+        images.countLimit = 128
+        images.totalCostLimit = budget
+    }
 
     func load(_ url: URL) async -> NSImage? {
-        if let image = images[url] { return image }
+        let key = url as NSURL
+        if let image = images.object(forKey: key) { return image }
         guard let (data, _) = try? await URLSession.shared.data(from: url),
+              !Task.isCancelled,
               let image = NSImage(data: data) else { return nil }
-        images[url] = image
+        let pixels = image.representations.reduce(0.0) { sum, rep in
+            sum + Double(rep.pixelsWide) * Double(rep.pixelsHigh)
+        }
+        let cost = max(Double(data.count), pixels * 4)
+        if cost <= Double(budget) {
+            images.setObject(image, forKey: key, cost: Int(cost))
+        }
         return image
     }
 }
@@ -556,12 +580,14 @@ private struct MarkdownImageView: View {
         content
             .help(image.title ?? image.alt)
             .task(id: image.url) {
+                guard !Task.isCancelled else { return }
+                loaded = nil
+                failed = false
                 guard let url = image.url else { return }
-                loaded = ImageCache.shared.image(for: url)
-                if loaded == nil {
-                    loaded = await ImageCache.shared.load(url)
-                    failed = loaded == nil
-                }
+                let result = await ImageCache.shared.load(url)
+                guard !Task.isCancelled else { return }
+                loaded = result
+                failed = result == nil
             }
     }
 

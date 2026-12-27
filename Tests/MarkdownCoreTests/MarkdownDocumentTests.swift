@@ -11,6 +11,16 @@ final class MarkdownDocumentTests: XCTestCase {
         XCTAssertGreaterThan(document.characterCount, 0)
     }
 
+    func testNormalizationChangeIsAnEdit() {
+        let document = MarkdownDocument(text: "が")
+        let original = document.snapshot
+        document.text = "か\u{3099}"
+        XCTAssertNotEqual(document.snapshot, original)
+        XCTAssertTrue(document.isDirty)
+        document.text = original.text
+        XCTAssertFalse(document.isDirty)
+    }
+
     func testEditingMarksDirtyAndNewDocumentClears() {
         let document = MarkdownDocument()
         document.text += " edit"

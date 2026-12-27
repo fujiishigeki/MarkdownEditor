@@ -793,7 +793,6 @@ struct BlockParser {
                 if cells.count > count {
                     cells.removeLast(cells.count - count)
                 }
-                while cells.count < count { cells.append([]) }
                 rows.append(cells)
             }
             block.tableRows = rows

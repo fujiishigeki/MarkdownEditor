@@ -105,9 +105,25 @@ final class MarkdownParserTests: XCTestCase {
             header: [[.text("Name")], [.text("Count")]],
             rows: [
                 [[.code("a|b")], [.text("1")]],
-                [[.text("B")], []],
+                [[.text("B")]],
             ]
         ))])
+    }
+
+    func testSparseTableStoresOnlyExplicitCells() {
+        let header = String(repeating: "|h", count: 400)
+        let separator = String(repeating: "|---", count: 400)
+        let body = String(repeating: "x\n", count: 400)
+        let input = header + "|\n" + separator + "|\n" + body
+        guard case let .table(table)? = MarkdownParser.parse(input).first
+        else { return XCTFail("Expected a table") }
+        XCTAssertEqual(table.rows.count, 400)
+        XCTAssertTrue(table.rows.allSatisfy { $0.count == 1 })
+    }
+
+    func testImplicitCellsKeepColumnAlignment() {
+        let html = MarkdownParser.html("| A | B |\n| --- | --: |\n| x |")
+        XCTAssertTrue(html.contains("<td>x</td>\n<td align=\"right\"></td>"))
     }
 
     func testCodeBlocks() {

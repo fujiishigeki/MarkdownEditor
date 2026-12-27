@@ -21,6 +21,7 @@
 "%lld words · %lld characters · %lld lines" = "%lld 語 · %lld 文字 · %lld 行";
 "No Preview" = "プレビューなし";
 "Enter Markdown in the editor on the left." = "左のエディタに Markdown を入力してください。";
+"Table preview truncated" = "表の一部のみを表示しています";
 "Image" = "画像";
 "Do you want to save the changes made to the document “%@”?" =
     "書類“%@”に加えた変更内容を保存しますか?";
