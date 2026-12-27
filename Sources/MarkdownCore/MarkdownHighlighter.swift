@@ -117,6 +117,7 @@ private struct Painter {
     private struct Fence {
         var character: UInt8
         var length: Int
+        var quoteDepth = 0
     }
 
     mutating func paintDocument() {
@@ -154,16 +155,22 @@ private struct Painter {
         var i = skipSpaces(from: line.lowerBound, in: line, max: 3)
 
         // Block quote and list markers, possibly nested ("> - [ ] x").
-        var inQuote = false
+        let breaks = thematicBreakStarts(in: line)
+        var quoteDepth = 0
         var markerSeen = false
         while i < line.upperBound {
+            // Extra quote markers inside a fence are literal code.
+            if let open = fence {
+                if quoteDepth == open.quoteDepth { break }
+                if bytes[i] != UInt8(ascii: ">") { fence = nil }
+            }
             if bytes[i] == UInt8(ascii: ">") {
                 paint(i..<i + 1, .syntax)
-                inQuote = true
+                quoteDepth += 1
                 markerSeen = true
                 i = skipSpaces(from: i + 1, in: line, max: 1)
                 i = skipSpaces(from: i, in: line, max: 3)
-            } else if fence == nil, !isThematicBreak(i..<line.upperBound),
+            } else if !breaks.contains(i),
                       let end = listMarkerEnd(at: i, in: line) {
                 paint(i..<end, .syntax)
                 markerSeen = true
@@ -177,7 +184,9 @@ private struct Painter {
             }
         }
         let content = i..<line.upperBound
-        if inQuote { paint(content, .quote) }
+        // An empty or less deeply quoted line ends the container.
+        if let open = fence, quoteDepth < open.quoteDepth { fence = nil }
+        if quoteDepth > 0 { paint(content, .quote) }
 
         // Inside a fenced code block: either its closing fence or code.
         if let open = fence {
@@ -192,11 +201,12 @@ private struct Painter {
             }
             return nil
         }
-        if let open = fenceRun(at: i, in: line),
+        if var open = fenceRun(at: i, in: line),
            open.character != UInt8(ascii: "`") || !contains(
                UInt8(ascii: "`"), in: i + open.length..<line.upperBound
            ) {
             paint(content, .syntax)
+            open.quoteDepth = quoteDepth
             fence = open
             return nil
         }
@@ -223,7 +233,7 @@ private struct Painter {
             paint(content, .syntax)
             return nil
         }
-        if isThematicBreak(content) {
+        if breaks.contains(i) {
             paint(content, .syntax)
             return nil
         }
@@ -249,6 +259,22 @@ private struct Painter {
         var count: Int
     }
 
+    /// Closers arrive in order. Merge overlapping spans before painting
+    /// so even a long opener matched by many closers touches each byte
+    /// only once per style. Each span is pushed and popped at most once.
+    private struct Spans {
+        var ranges: [Range<Int>] = []
+
+        mutating func append(_ range: Range<Int>) {
+            var start = range.lowerBound
+            while let last = ranges.last, last.upperBound >= start {
+                start = min(start, last.lowerBound)
+                ranges.removeLast()
+            }
+            ranges.append(start..<range.upperBound)
+        }
+    }
+
     private struct Bracket {
         var position: Int
         var isImage: Bool
@@ -257,6 +283,8 @@ private struct Painter {
     private mutating func paintInlines(_ range: Range<Int>) {
         let backtickClosers = matchingBacktickRuns(in: range)
         var openers: [Opener] = []
+        var strong = Spans()
+        var emphasis = Spans()
         var brackets: [Bracket] = []
         var i = range.lowerBound
         while i < range.upperBound {
@@ -292,13 +320,18 @@ private struct Painter {
             case UInt8(ascii: "]"):
                 i = closeBracket(at: i, in: range, brackets: &brackets)
             case UInt8(ascii: "*"), UInt8(ascii: "_"), UInt8(ascii: "~"):
-                i = delimiterRun(at: i, in: range, openers: &openers)
+                i = delimiterRun(
+                    at: i, in: range, openers: &openers,
+                    strong: &strong, emphasis: &emphasis
+                )
             case UInt8(ascii: "h"), UInt8(ascii: "w"):
                 i = paintBareURL(at: i, in: range)
             default:
                 i += 1
             }
         }
+        for span in strong.ranges { paint(span, .strong) }
+        for span in emphasis.ranges { paint(span, .emphasis) }
     }
 
     /// For each backtick run that opens a code span, the start of the run
@@ -430,7 +463,8 @@ private struct Painter {
     /// `*`, `_` and `~` runs: matched against earlier openers on the line
     /// to paint emphasis, strong emphasis and strikethrough.
     private mutating func delimiterRun(
-        at start: Int, in range: Range<Int>, openers: inout [Opener]
+        at start: Int, in range: Range<Int>, openers: inout [Opener],
+        strong: inout Spans, emphasis: inout Spans
     ) -> Int {
         let character = bytes[start]
         var end = start
@@ -478,12 +512,15 @@ private struct Painter {
                 $0.character == character
             }), openers.count - index <= Self.searchLimit else { break }
             var opener = openers[index]
-            let used = min(2, remaining, opener.count)
+            let matched = min(remaining, opener.count)
+            let used = matched == 1 ? 1 : matched - matched % 2
             let openEnd = opener.position + opener.count
-            paint(
-                openEnd - used..<closerStart + used,
-                used == 2 ? .strong : .emphasis
-            )
+            let span = openEnd - used..<closerStart + used
+            if used == 1 {
+                emphasis.append(span)
+            } else {
+                strong.append(span)
+            }
             paint(openEnd - used..<openEnd, .syntax)
             paint(closerStart..<closerStart + used, .syntax)
             opener.count -= used
@@ -637,20 +674,25 @@ private struct Painter {
         return Fence(character: bytes[start], length: end - start)
     }
 
-    private func isThematicBreak(_ range: Range<Int>) -> Bool {
-        var character: UInt8?
+    /// A break can start anywhere in the final run of identical
+    /// markers (ignoring spaces) up to the third marker from the end.
+    /// Scan once, even for deeply nested list prefixes.
+    private func thematicBreakStarts(in line: Range<Int>) -> Range<Int> {
+        var marker: UInt8?
         var count = 0
-        for i in range {
+        var start = line.upperBound
+        var end = line.upperBound
+        for i in line.reversed() {
             let byte = bytes[i]
-            if byte == 0x20 || byte == 0x09 { continue }
-            guard byte == UInt8(ascii: "-") || byte == UInt8(ascii: "*")
-                || byte == UInt8(ascii: "_"),
-                character == nil || character == byte
-            else { return false }
-            character = byte
+            if isSpace(byte) { continue }
+            guard "-*_".utf8.contains(byte),
+                  marker == nil || marker == byte else { break }
+            marker = byte
+            start = i
             count += 1
+            if count == 3 { end = i + 1 }
         }
-        return count >= 3
+        return count >= 3 ? start..<end : 0..<0
     }
 
     private func isSetextUnderline(_ range: Range<Int>) -> Bool {

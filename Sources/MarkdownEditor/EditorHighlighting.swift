@@ -70,14 +70,14 @@ final class EditorHighlighter {
     }
 
     private func update() {
-        // The editor's text view may not exist yet, or may not show the
-        // new document yet: try again soon. (Lengths are compared:
-        // bridging the text storage's string to compare it in full
-        // would cost more than the highlighting.)
+        // On document replacement, equal lengths do not guarantee
+        // SwiftUI has installed the new text. Avoid bridging the whole
+        // storage string on ordinary keystrokes.
         let text = expectedText()
         guard let textView = editorTextView(),
               let storage = textView.textStorage,
-              storage.length == text.utf16.count
+              storage.length == text.utf16.count,
+              !resetsUndo || storage.string.utf16.elementsEqual(text.utf16)
         else {
             if retries < 50 {
                 retries += 1
@@ -170,10 +170,8 @@ final class EditorHighlighter {
                 [.foregroundColor: color], for: range
             )
         }
-        coloredRange = coloredRange.map {
-            min($0.lowerBound, target.lowerBound)
-                ..< max($0.upperBound, target.upperBound)
-        } ?? target
+        // A scroll jump may leave an uncolored gap between viewports.
+        coloredRange = target
     }
 
     /// The `TextEditor`'s text view: the window's editable, non-field

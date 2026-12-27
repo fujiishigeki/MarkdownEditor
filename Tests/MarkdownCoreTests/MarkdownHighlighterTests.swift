@@ -61,6 +61,30 @@ final class MarkdownHighlighterTests: XCTestCase {
         XCTAssertEqual(pieces(fenced, .emphasis), ["*em*"])
     }
 
+    func testFencesRespectQuoteDepth() {
+        let literal = "```\n> ```\n# code\n```\n# heading"
+        XCTAssertEqual(pieces(literal, .heading), ["# heading"])
+        XCTAssertEqual(pieces(literal, .code), ["> ```", "# code"])
+
+        let quoted = "> ```\n> code\n# heading"
+        XCTAssertEqual(pieces(quoted, .heading), ["# heading"])
+        let nested = "> > ~~~\n> > code\n> # heading"
+        XCTAssertEqual(pieces(nested, .heading), ["# heading"])
+        let closed = "> ```\n> > ```\n> # code\n> ```\n> # heading"
+        XCTAssertEqual(pieces(closed, .heading), ["# heading"])
+        XCTAssertEqual(pieces("> ```\n\n# title", .heading), ["# title"])
+    }
+
+    func testRepeatedDelimiters() {
+        let odd = "*****x*****"
+        XCTAssertEqual(pieces(odd, .strong), ["****x****"])
+        XCTAssertEqual(pieces(odd, .emphasis), [odd])
+        XCTAssertEqual(pieces("****a** b**", .strong), ["****a** b**"])
+        XCTAssertEqual(pieces("**a** b **c**", .strong), ["**a**", "**c**"])
+        XCTAssertEqual(pieces("- - - x", .syntax), ["-", "-", "-"])
+        XCTAssertEqual(pieces("- * * *", .syntax), ["-", "* * *"])
+    }
+
     func testLinksAndHTML() {
         let text = "[a *b*](http://x.y \"t\") ![img](p.png) <https://z.w>"
         XCTAssertEqual(pieces(text, .link), ["a *b*", "img", "<https://z.w>"])
@@ -110,7 +134,11 @@ final class MarkdownHighlighterTests: XCTestCase {
 
     func testPathologicalInputsAreFast() {
         let n = 20_000
+        let stars = String(repeating: "*", count: n)
         let inputs = [
+            String(repeating: "- ", count: n) + "x",
+            stars + "a" + stars,
+            stars + String(repeating: "a** ", count: n / 2),
             String(repeating: "*a ", count: n),
             String(repeating: "_", count: n),
             String(repeating: "](", count: n),
