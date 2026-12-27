@@ -83,7 +83,7 @@ final class EditorSession {
     func editorTextDidChange(_ newValue: AttributedString) {
         editorText = newValue
         let source = String(newValue.characters)
-        if source != document.text {
+        if !source.utf8.elementsEqual(document.text.utf8) {
             document.text = source
         }
         highlighter.scheduleUpdate()
