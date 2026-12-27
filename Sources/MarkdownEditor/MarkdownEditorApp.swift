@@ -30,6 +30,7 @@ struct MarkdownEditorApp: App {
 /// (published by `ContentView` as a focused scene value) and are disabled
 /// when no editor window is focused.
 private struct EditorCommands: Commands {
+    @AppStorage("loadRemoteImages") private var loadRemote = false
     @FocusedValue(\.editorSession) private var session
     @Environment(\.openWindow) private var openWindow
 
@@ -143,6 +144,12 @@ private struct EditorCommands: Commands {
         // sidebar group's place, which also drops SwiftUI's (unlocalized)
         // Toggle Sidebar and its separator.
         CommandGroup(replacing: .sidebar) {
+            Toggle(isOn: $loadRemote) {
+                Label(
+                    Localization.text("Load Remote Images"),
+                    systemImage: "photo.on.rectangle"
+                )
+            }
             let showsPreview = session?.showPreview ?? true
             Button(
                 Localization.text(
@@ -200,14 +207,17 @@ private struct EditorCommands: Commands {
 
     /// Closes every window; editor windows with unsaved changes ask first.
     private func closeAllWindows() {
-        let sessions = EditorSession.openSessions
-        let editorWindows = sessions.compactMap(\.window)
-        for window in NSApp.windows
-        where window.isVisible && !editorWindows.contains(window) {
-            window.performClose(nil)
-        }
-        for session in sessions {
-            session.requestClose()
+        DocumentReview.start { approved in
+            guard approved else { return }
+            let sessions = EditorSession.openSessions
+            let editors = sessions.compactMap(\.window)
+            for window in NSApp.windows
+            where window.isVisible && !editors.contains(window) {
+                window.performClose(nil)
+            }
+            for session in sessions {
+                session.requestClose(discardApproved: true)
+            }
         }
     }
 }

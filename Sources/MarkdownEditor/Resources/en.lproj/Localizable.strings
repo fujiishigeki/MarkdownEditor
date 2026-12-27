@@ -31,13 +31,6 @@
     "Your changes will be lost if you don’t save them.";
 "Don’t Save" = "Don’t Save";
 "Cancel" = "Cancel";
-"“%@” has unsaved changes. Quit anyway?" =
-    "“%@” has unsaved changes. Quit anyway?";
-"%lld documents have unsaved changes. Quit anyway?" =
-    "%lld documents have unsaved changes. Quit anyway?";
-"Your changes will be lost if you quit without saving." =
-    "Your changes will be lost if you quit without saving.";
-"Quit Anyway" = "Quit Anyway";
 "Error" = "Error";
 "OK" = "OK";
 "Headings: # to ###### or underline with === / ---" =
@@ -65,3 +58,8 @@
     "“%@” was changed or deleted on disk.";
 "Overwrite" = "Overwrite";
 "Save a copy to keep both versions." = "Save a copy to keep both versions.";
+"Load Remote Images" = "Load Remote Images";
+"This file has multiple hard links." = "This file has multiple hard links.";
+"Update All Links" = "Update All Links";
+"An interrupted write may damage all linked files." =
+    "An interrupted write may damage all linked files.";

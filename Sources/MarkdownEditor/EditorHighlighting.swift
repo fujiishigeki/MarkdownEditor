@@ -38,12 +38,16 @@ final class EditorHighlighter {
     private var coloredRange: Range<Int>?
     private var isScheduled = false
     private var isColoringScheduled = false
+    private var highlighting: Task<Void, Never>?
     private var retries = 0
+    private var retry: Task<Void, Never>?
     /// A new document was loaded: clear the editor's undo history once
     /// it shows it, so Undo cannot bring back the previous document.
     private var resetsUndo = false
 
     isolated deinit {
+        highlighting?.cancel()
+        retry?.cancel()
         if let scrollObserver {
             NotificationCenter.default.removeObserver(scrollObserver)
         }
@@ -51,6 +55,10 @@ final class EditorHighlighter {
 
     /// Recolors after the current event (edits arrive in bursts).
     func scheduleUpdate() {
+        highlighting?.cancel()
+        retry?.cancel()
+        retry = nil
+        retries = 0
         guard !isScheduled else { return }
         isScheduled = true
         DispatchQueue.main.async { [weak self] in
@@ -65,7 +73,6 @@ final class EditorHighlighter {
     /// undo history then.
     func invalidate(newDocument: Bool = false) {
         resetsUndo = resetsUndo || newDocument
-        retries = 0
         scheduleUpdate()
     }
 
@@ -81,8 +88,11 @@ final class EditorHighlighter {
         else {
             if retries < 50 {
                 retries += 1
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    [weak self] in self?.update()
+                retry = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard !Task.isCancelled else { return }
+                    self?.retry = nil
+                    self?.update()
                 }
             }
             return
@@ -92,8 +102,32 @@ final class EditorHighlighter {
             resetsUndo = false
             textView.undoManager?.removeAllActions()
         }
-        runs = text.utf16.count <= Self.maximumLength
-            ? MarkdownHighlighter.runs(in: text) : []
+        let length = storage.length
+        if length > 50_000 && length <= Self.maximumLength {
+            highlighting = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled else { return }
+                let result = await Self.highlight(text)
+                guard !Task.isCancelled, let self,
+                      self.textView?.textStorage?.length == length
+                else { return }
+                apply(result)
+            }
+        } else {
+            apply(length <= Self.maximumLength
+                ? MarkdownHighlighter.runs(in: text) : [])
+        }
+    }
+
+    @concurrent
+    private static func highlight(_ text: String) async
+        -> [MarkdownHighlighter.Run]
+    {
+        MarkdownHighlighter.runs(in: text)
+    }
+
+    private func apply(_ result: [MarkdownHighlighter.Run]) {
+        runs = result
         coloredRange = nil
         colorVisibleText()
     }

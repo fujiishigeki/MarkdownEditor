@@ -74,10 +74,12 @@ struct ContentView: View {
         .fileExporter(
             isPresented: binding(\.isExporting),
             document: session.exportDocument,
-            contentType: Self.markdownType,
+            contentTypes: [Self.markdownType],
             defaultFilename: session.displayTitle
         ) { result in
             session.handleExport(result)
+        } onCancellation: {
+            session.handleExport(.failure(CocoaError(.userCancelled)))
         }
         .confirmationDialog(
             Localization.format(
@@ -104,14 +106,23 @@ struct ContentView: View {
             ))
         }
         .alert(
-            Localization.format(
-                "“%@” was changed or deleted on disk.",
-                session.displayTitle
-            ),
+            session.multipleLinks
+                ? Localization.text("This file has multiple hard links.")
+                : Localization.format(
+                    "“%@” was changed or deleted on disk.",
+                    session.displayTitle
+                ),
             isPresented: binding(\.hasSaveConflict)
         ) {
-            Button(Localization.text("Overwrite"), role: .destructive) {
-                session.resolveConflict(.overwrite)
+            Button(
+                session.multipleLinks
+                    ? Localization.text("Update All Links")
+                    : Localization.text("Overwrite"),
+                role: .destructive
+            ) {
+                DispatchQueue.main.async {
+                    session.resolveConflict(.overwrite)
+                }
             }
             Button(Localization.text("Save As…")) {
                 session.resolveConflict(.saveAs)
@@ -120,9 +131,12 @@ struct ContentView: View {
                 session.resolveConflict(.cancel)
             }
         } message: {
-            Text(Localization.text(
-                "Save a copy to keep both versions."
-            ))
+            Text(session.multipleLinks
+                ? Localization.text(
+                    "An interrupted write may damage all linked files."
+                )
+                : Localization.text("Save a copy to keep both versions.")
+            )
         }
         .alert(
             Localization.text("Error"),
@@ -193,7 +207,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 320)
-        .task(id: session.document.snapshot) {
+        .task(id: session.revision) {
             await updatePreview(for: session.document.text)
         }
     }
@@ -215,6 +229,11 @@ struct ContentView: View {
         MarkdownParser.parse(text)
     }
 
+    @concurrent
+    private static func measure(_ text: String) async -> TextMetrics? {
+        try? TextMetrics(text)
+    }
+
     private var statusBar: some View {
         HStack(spacing: 12) {
             Text(session.displayTitle)
@@ -230,14 +249,25 @@ struct ContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-            Text(Localization.format(
-                "%lld words · %lld characters · %lld lines",
-                session.document.wordCount,
-                session.document.characterCount,
-                session.document.lineCount
-            ))
+            if let metrics = session.metrics {
+                Text(Localization.format(
+                    "%lld words · %lld characters · %lld lines",
+                    metrics.words, metrics.characters, metrics.lines
+                ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: session.revision) {
+            let revision = session.revision
+            let text = session.document.text
+            if text.utf8.count > 50_000 {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            guard !Task.isCancelled else { return }
+            let metrics = await Self.measure(text)
+            guard !Task.isCancelled else { return }
+            if revision == session.revision { session.metrics = metrics }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

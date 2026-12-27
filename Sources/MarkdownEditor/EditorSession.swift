@@ -14,7 +14,7 @@ final class EditorSession {
     /// to choose Save / Don't Save / Cancel.
     enum PendingAction {
         case open
-        case close
+        case close, review
     }
 
     var document: MarkdownDocument
@@ -22,6 +22,9 @@ final class EditorSession {
     var isImporting = false
     var isExporting = false
     var hasSaveConflict = false
+    private(set) var multipleLinks = false
+    @ObservationIgnored private var allowOverwrite = false
+    @ObservationIgnored private var reviewResult: ((Bool) -> Void)?
     var exportDocument = MarkdownFileDocument()
     var pendingAction: PendingAction?
     var isShowingHelp = false
@@ -55,9 +58,13 @@ final class EditorSession {
             ? Localization.text("Untitled.md") : document.title
     }
 
+    var metrics: TextMetrics?
+    private(set) var revision = 0
+
     /// "Line 3, Column 5", plus the selected character count, for the
     /// status bar.
     var caretStatus: String {
+        guard let metrics else { return "" }
         let text = editorText
         let range: Range<AttributedString.Index>
         switch editorSelection.indices(in: text) {
@@ -66,15 +73,16 @@ final class EditorSession {
         case let .ranges(set):
             range = set.ranges.first ?? text.startIndex..<text.startIndex
         }
-        let position = TextPosition(
-            after: text.characters[..<range.lowerBound]
+        let offsets = NSRange(range, in: text)
+        let (position, count) = metrics.selection(
+            offsets.location..<NSMaxRange(offsets)
         )
         var status = Localization.format(
             "Line %lld, Column %lld", position.line, position.column
         )
         if !range.isEmpty {
             status += " · " + Localization.format(
-                "%lld characters selected", text.characters[range].count
+                "%lld characters selected", count
             )
         }
         return status
@@ -87,6 +95,8 @@ final class EditorSession {
         editorText = newValue
         let source = String(newValue.characters)
         if !source.utf8.elementsEqual(document.text.utf8) {
+            revision &+= 1
+            metrics = nil
             document.text = source
         }
         highlighter.scheduleUpdate()
@@ -136,6 +146,7 @@ final class EditorSession {
     }
 
     private func unregister() {
+        finishReview(false)
         Self.registry.removeAll { $0.session == nil || $0.session === self }
         if let closeObserver {
             NotificationCenter.default.removeObserver(closeObserver)
@@ -162,6 +173,7 @@ final class EditorSession {
     // MARK: Actions
 
     func open() {
+        guard !DocumentReview.active else { return }
         if document.isDirty {
             pendingAction = .open
         } else {
@@ -171,9 +183,10 @@ final class EditorSession {
 
     /// Closes the window, asking first if there are unsaved changes.
     /// Used by File > Close, the window's close button and Close All.
-    func requestClose() {
+    func requestClose(discardApproved: Bool = false) {
+        guard !DocumentReview.active else { return }
         guard let window else { return }
-        if document.isDirty {
+        if document.isDirty && !discardApproved {
             window.makeKeyAndOrderFront(nil)
             pendingAction = .close
         } else {
@@ -181,11 +194,32 @@ final class EditorSession {
         }
     }
 
+    func reviewChanges(_ completion: @escaping (Bool) -> Void) {
+        guard let window, window.attachedSheet == nil,
+              pendingAction == nil, !isExporting, !isImporting,
+              !hasSaveConflict, reviewResult == nil else {
+            completion(false)
+            return
+        }
+        reviewResult = completion
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        pendingAction = .review
+    }
+
+    private func finishReview(_ approved: Bool) {
+        let completion = reviewResult
+        reviewResult = nil
+        completion?(approved)
+    }
+
     func save() {
+        guard !DocumentReview.active else { return }
         save(then: nil)
     }
 
     func startExport() {
+        guard !DocumentReview.active else { return }
         startExport(then: nil)
     }
 
@@ -208,6 +242,7 @@ final class EditorSession {
     }
 
     func cancelPendingAction() {
+        if pendingAction == .review { finishReview(false) }
         pendingAction = nil
     }
 
@@ -223,23 +258,30 @@ final class EditorSession {
             switch action {
             case .open: isImporting = true
             case .close: window?.close()
+            case .review: finishReview(true)
             }
         }
     }
 
     private func save(
-        then continuation: (() -> Void)?, overwrite: Bool = false
+        then continuation: (() -> Void)?, overwrite: Bool = false,
+        preserveLinks: Bool = false
     ) {
         do {
-            if try document.save(overwrite: overwrite) {
+            if try document.save(
+                overwrite: overwrite, preserveLinks: preserveLinks
+            ) {
                 continuation?()
             } else {
                 startExport(then: continuation)
             }
-        } catch MarkdownDocument.SaveError.conflict {
+        } catch let issue as MarkdownDocument.SaveError {
+            multipleLinks = issue == .multipleLinks
+            allowOverwrite = overwrite
             afterConflict = continuation
             hasSaveConflict = true
         } catch {
+            finishReview(false)
             errorMessage = error.localizedDescription
         }
     }
@@ -253,14 +295,19 @@ final class EditorSession {
         afterConflict = nil
         hasSaveConflict = false
         switch choice {
-        case .overwrite: save(then: continuation, overwrite: true)
+        case .overwrite:
+            save(
+                then: continuation,
+                overwrite: !multipleLinks || allowOverwrite,
+                preserveLinks: multipleLinks
+            )
         case .saveAs: startExport(then: continuation)
-        case .cancel: break
+        case .cancel: finishReview(false)
         }
     }
 
     private func startExport(then continuation: (() -> Void)?) {
-        exportDocument = MarkdownFileDocument(text: document.text)
+        exportDocument = MarkdownFileDocument(contents: document.contents)
         afterExport = continuation
         isExporting = true
     }
@@ -279,6 +326,8 @@ final class EditorSession {
             }
             do {
                 try document.open(from: url)
+                revision &+= 1
+                metrics = nil
                 reloadEditorText()
             } catch {
                 errorMessage = error.localizedDescription
@@ -294,9 +343,10 @@ final class EditorSession {
         switch result {
         case let .success(url):
             // The exporter already wrote the file; only record it.
-            document.didSave(exportDocument.text, to: url)
+            document.didSave(exportDocument.contents.text, to: url)
             continuation?()
         case let .failure(error):
+            finishReview(false)
             if (error as? CocoaError)?.code != .userCancelled {
                 errorMessage = error.localizedDescription
             }

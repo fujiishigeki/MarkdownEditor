@@ -1,4 +1,5 @@
 import Foundation
+import MarkdownCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -13,23 +14,22 @@ struct MarkdownFileDocument: FileDocument {
         [markdownType, .plainText]
     }
 
-    var text: String
+    let contents: MarkdownFileContents
 
-    init(text: String = "") {
-        self.text = text
+    init(contents: MarkdownFileContents = .init()) {
+        self.contents = contents
     }
 
     init(configuration: Self.ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents,
-              let text = String(data: data, encoding: .utf8) else {
+        guard let data = configuration.file.regularFileContents else {
             throw CocoaError(.fileReadUnknown)
         }
-        self.text = text
+        contents = try MarkdownFileContents(data: data)
     }
 
     func fileWrapper(
         configuration: Self.WriteConfiguration
     ) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(text.utf8))
+        FileWrapper(regularFileWithContents: contents.data)
     }
 }

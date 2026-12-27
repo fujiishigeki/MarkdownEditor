@@ -28,12 +28,6 @@
 "Your changes will be lost if you don’t save them." = "保存しないと、変更内容は失われます。";
 "Don’t Save" = "保存しない";
 "Cancel" = "キャンセル";
-"“%@” has unsaved changes. Quit anyway?" = "“%@”には保存されていない変更があります。終了しますか?";
-"%lld documents have unsaved changes. Quit anyway?" =
-    "%lld 個の書類に保存されていない変更があります。終了しますか?";
-"Your changes will be lost if you quit without saving." =
-    "保存せずに終了すると、変更内容は失われます。";
-"Quit Anyway" = "終了";
 "Error" = "エラー";
 "OK" = "OK";
 "Headings: # to ###### or underline with === / ---" =
@@ -60,3 +54,9 @@
 "Overwrite" = "上書き";
 "Save a copy to keep both versions." =
     "両方の内容を残すには、別名で保存してください。";
+"Load Remote Images" = "リモート画像を読み込む";
+"This file has multiple hard links." =
+    "このファイルには複数のハードリンクがあります。";
+"Update All Links" = "すべてのリンクを更新";
+"An interrupted write may damage all linked files." =
+    "書き込みが中断すると、リンク先のファイルが破損することがあります。";

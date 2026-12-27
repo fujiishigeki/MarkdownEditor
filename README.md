@@ -36,12 +36,18 @@ toolbar.
   Save As… (⌘⇧S), Close (⌘W), Close All (⌥⌘W)
 - Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find…
   (⌘F, a find and replace bar), Writing Tools
-- View: Show/Hide Preview (⌘⇧P), Enter Full Screen (⌃⌘F)
+- View: Load Remote Images, Show/Hide Preview (⌘⇧P),
+  Enter Full Screen (⌃⌘F)
 - Help: How to Write Markdown (⌘?)
 
 Each window edits its own document. Opening a file or closing a
 window with unsaved changes asks whether to save them first, and
-quitting asks for confirmation. The status bar shows the file name,
+Close All and Quit review one document at a time. Cancel stops the
+review before any windows close. Saving preserves the UTF-8 BOM. For
+hard links, updating all links writes in place and can leave partial
+data if interrupted. Use Save As to create an independent copy.
+
+The status bar shows the file name,
 whether there are unsaved changes, the caret's line and column (and
 the selection length), and the word, character, and line counts. The
 editor colors Markdown syntax as you type (headings, emphasis, code,
@@ -67,8 +73,15 @@ fenced and indented code blocks, block quotes and lists (arbitrarily
 nested), links and images (inline and reference style), autolinks,
 raw HTML, entity references, and hard line breaks.
 
-The preview shows images from URLs or from paths relative to the saved
-file (it loads remote images over the network). SwiftUI cannot render
+Preview links open HTTP, HTTPS and mailto URLs. Local file links reveal
+the target in Finder. Other schemes are ignored. Local images resolve
+relative to the saved file. Network images are disabled by default.
+View > Load Remote Images enables HTTP and HTTPS requests in all
+windows, which can disclose your IP address to image hosts. Images
+are limited to 10 MiB and 16 million pixels each. Only the first frame
+is displayed.
+
+SwiftUI cannot render
 HTML itself, so the preview interprets common tags (`<b>`, `<i>`,
 `<a>`, `<img>`, `<br>`, `<kbd>`, `<mark>`, `<sub>`, `<sup>`,
 `<details>`, …) and hides the rest. Task checkboxes are read-only.

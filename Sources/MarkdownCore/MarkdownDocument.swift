@@ -23,6 +23,10 @@ public final class MarkdownDocument {
         set { snapshot = Snapshot(text: newValue) }
     }
     public private(set) var fileURL: URL?
+    public private(set) var hasUTF8BOM = false
+    public var contents: MarkdownFileContents {
+        MarkdownFileContents(text: text, hasBOM: hasUTF8BOM)
+    }
     private var saved: Snapshot
 
     /// A clean, untitled document (the sample text by default).
@@ -63,14 +67,16 @@ public final class MarkdownDocument {
     }
 
     public func newDocument() {
+        hasUTF8BOM = false
         text = ""
         saved = snapshot
         fileURL = nil
     }
 
     public func open(from url: URL) throws {
-        let content = try String(contentsOf: url, encoding: .utf8)
-        text = content
+        let file = try MarkdownFileContents(data: Data(contentsOf: url))
+        hasUTF8BOM = file.hasBOM
+        text = file.text
         saved = snapshot
         fileURL = url
     }
@@ -92,17 +98,23 @@ public final class MarkdownDocument {
     }
 
     public enum SaveError: Error {
-        case conflict
+        case conflict, multipleLinks
     }
 
     @discardableResult
-    public func save(overwrite: Bool = false) throws -> Bool {
+    public func save(
+        overwrite: Bool = false, preserveLinks: Bool = false
+    ) throws -> Bool {
         guard let fileURL else { return false }
-        try save(to: fileURL, overwrite: overwrite)
+        try save(
+            to: fileURL, overwrite: overwrite, preserveLinks: preserveLinks
+        )
         return true
     }
 
-    public func save(to url: URL, overwrite: Bool = false) throws {
+    public func save(
+        to url: URL, overwrite: Bool = false, preserveLinks: Bool = false
+    ) throws {
         let destination = url.resolvingSymlinksInPath()
         var options: Data.WritingOptions = .atomic
         if !overwrite {
@@ -110,7 +122,10 @@ public final class MarkdownDocument {
                 // Compare bytes, including normalization-only edits.
                 do {
                     let disk = try Data(contentsOf: destination)
-                    guard disk.elementsEqual(saved.text.utf8) else {
+                    let original = MarkdownFileContents(
+                        text: saved.text, hasBOM: hasUTF8BOM
+                    )
+                    guard disk == original.data else {
                         throw SaveError.conflict
                     }
                 } catch CocoaError.fileReadNoSuchFile {
@@ -120,7 +135,32 @@ public final class MarkdownDocument {
                 options = .withoutOverwriting
             }
         }
-        try Data(text.utf8).write(to: destination, options: options)
+        let bytes = contents.data
+        let manager = FileManager.default
+        if options == .atomic, manager.fileExists(atPath: destination.path),
+           let links = try manager.attributesOfItem(
+               atPath: destination.path
+           )[.referenceCount] as? NSNumber, links.intValue > 1 {
+            guard preserveLinks else { throw SaveError.multipleLinks }
+            // Replacing the inode would detach every other hard link.
+            let handle = try FileHandle(forUpdating: destination)
+            defer { try? handle.close() }
+            let original = try handle.readToEnd() ?? Data()
+            func replace(_ data: Data) throws {
+                try handle.seek(toOffset: 0)
+                try handle.write(contentsOf: data)
+                try handle.truncate(atOffset: UInt64(data.count))
+                try handle.synchronize()
+            }
+            do {
+                try replace(bytes)
+            } catch {
+                try? replace(original)
+                throw error
+            }
+        } else {
+            try bytes.write(to: destination, options: options)
+        }
         didSave(text, to: url)
     }
 

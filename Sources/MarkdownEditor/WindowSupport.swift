@@ -70,29 +70,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication)
         -> NSApplication.TerminateReply
     {
-        let dirty = EditorSession.dirtySessions
-        guard !dirty.isEmpty else { return .terminateNow }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        if dirty.count == 1 {
-            alert.messageText = Localization.format(
-                "“%@” has unsaved changes. Quit anyway?",
-                dirty[0].displayTitle
-            )
-        } else {
-            alert.messageText = Localization.format(
-                "%lld documents have unsaved changes. Quit anyway?",
-                dirty.count
-            )
+        guard !DocumentReview.active else { return .terminateCancel }
+        guard !EditorSession.dirtySessions.isEmpty else {
+            return .terminateNow
         }
-        alert.informativeText = Localization.text(
-            "Your changes will be lost if you quit without saving."
-        )
-        alert.addButton(withTitle: Localization.text("Cancel"))
-        alert.addButton(withTitle: Localization.text("Quit Anyway"))
-            .hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn
-            ? .terminateNow : .terminateCancel
+        DocumentReview.start { approved in
+            sender.reply(toApplicationShouldTerminate: approved)
+        }
+        return .terminateLater
+    }
+}
+
+/// Review one window at a time. Delay closing until all decisions are
+/// complete, and ask again if a previously reviewed document changes.
+final class DocumentReview {
+    private static var current: DocumentReview?
+    static var active: Bool { current != nil }
+    private var approved: [ObjectIdentifier: Int] = [:]
+    private let completion: (Bool) -> Void
+
+    private init(completion: @escaping (Bool) -> Void) {
+        self.completion = completion
+    }
+
+    static func start(_ completion: @escaping (Bool) -> Void) {
+        guard !active else { return }
+        let review = DocumentReview(completion: completion)
+        current = review
+        DispatchQueue.main.async { review.advance() }
+    }
+
+    private func advance() {
+        guard let next = EditorSession.dirtySessions.first(where: {
+            approved[ObjectIdentifier($0)] != $0.revision
+        }) else {
+            finish(true)
+            return
+        }
+        let revision = next.revision
+        next.reviewChanges { [weak next] accepted in
+            guard accepted, let next else {
+                self.finish(false)
+                return
+            }
+            self.approved[ObjectIdentifier(next)] = revision
+            DispatchQueue.main.async { self.advance() }
+        }
+    }
+
+    private func finish(_ success: Bool) {
+        Self.current = nil
+        completion(success)
     }
 }
 

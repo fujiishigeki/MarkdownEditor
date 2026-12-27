@@ -30,6 +30,15 @@ struct MarkdownPreview: View {
             BlockStack(blocks: blocks, spacing: 16)
                 .environment(\.markdownBaseURL, baseURL)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.openURL, OpenURLAction { url in
+                    switch PreviewPolicy.action(for: url) {
+                    case .open: return .systemAction
+                    case .reveal:
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                        return .handled
+                    case .block: return .discarded
+                    }
+                })
                 .textSelection(.enabled)
         }
     }
@@ -584,16 +593,13 @@ private final class ImageCache {
             }
             images.removeObject(forKey: key)
         }
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              !Task.isCancelled,
-              let image = NSImage(data: data) else { return nil }
-        let pixels = image.representations.reduce(0.0) { sum, rep in
-            sum + Double(rep.pixelsWide) * Double(rep.pixelsHigh)
-        }
-        let cost = max(Double(data.count), pixels * 4)
-        if cost <= Double(budget) {
+        guard let bitmap = try? await PreviewImageLoader.load(url),
+              !Task.isCancelled else { return nil }
+        let image = NSImage(cgImage: bitmap, size: .zero)
+        let cost = bitmap.bytesPerRow * bitmap.height
+        if cost <= budget {
             let entry = Entry(image, modified: modified)
-            images.setObject(entry, forKey: key, cost: Int(cost))
+            images.setObject(entry, forKey: key, cost: cost)
         }
         return image
     }
@@ -601,17 +607,26 @@ private final class ImageCache {
 
 private struct MarkdownImageView: View {
     let image: InlineImage
+    @Environment(\.openURL) private var openURL
+    @AppStorage("loadRemoteImages") private var loadRemote = false
+
+    private var source: URL? {
+        guard let url = image.url,
+              PreviewPolicy.permitsImage(url, remote: loadRemote)
+        else { return nil }
+        return url
+    }
     @State private var loaded: NSImage?
     @State private var failed = false
 
     var body: some View {
         content
             .help(image.title ?? image.alt)
-            .task(id: image.url) {
+            .task(id: source) {
                 guard !Task.isCancelled else { return }
                 loaded = nil
                 failed = false
-                guard let url = image.url else { return }
+                guard let url = source else { return }
                 let result = await ImageCache.shared.load(url)
                 guard !Task.isCancelled else { return }
                 loaded = result
@@ -624,7 +639,7 @@ private struct MarkdownImageView: View {
         if let link = image.link {
             picture
                 .contentShape(Rectangle())
-                .onTapGesture { NSWorkspace.shared.open(link) }
+                .onTapGesture { openURL(link) }
                 .pointerStyle(.link)
         } else {
             picture
@@ -633,7 +648,7 @@ private struct MarkdownImageView: View {
 
     @ViewBuilder
     private var picture: some View {
-        if let loaded {
+        if let loaded, source != nil {
             Image(nsImage: loaded)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -642,7 +657,7 @@ private struct MarkdownImageView: View {
                     maxHeight: loaded.size.height
                 )
                 .accessibilityLabel(image.alt)
-        } else if failed || image.url == nil {
+        } else if failed || source == nil {
             Label(
                 image.alt.isEmpty ? Localization.text("Image") : image.alt,
                 systemImage: "photo"
