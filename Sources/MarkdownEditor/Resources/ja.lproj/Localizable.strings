@@ -55,3 +55,8 @@
 "Close All" = "すべてを閉じる";
 "Line %lld, Column %lld" = "%lld 行目、%lld 桁";
 "%lld characters selected" = "%lld 文字を選択";
+"“%@” was changed or deleted on disk." =
+    "ディスク上の「%@」が変更または削除されました。";
+"Overwrite" = "上書き";
+"Save a copy to keep both versions." =
+    "両方の内容を残すには、別名で保存してください。";

@@ -21,6 +21,7 @@ final class EditorSession {
     var showPreview = true
     var isImporting = false
     var isExporting = false
+    var hasSaveConflict = false
     var exportDocument = MarkdownFileDocument()
     var pendingAction: PendingAction?
     var isShowingHelp = false
@@ -45,6 +46,8 @@ final class EditorSession {
     @ObservationIgnored let highlighter = EditorHighlighter()
     /// Runs after a save panel finishes saving (Save, then Open / Close).
     @ObservationIgnored private var afterExport: (() -> Void)?
+    @ObservationIgnored private var afterConflict: (() -> Void)?
+    @ObservationIgnored private var closeObserver: NSObjectProtocol?
 
     /// The window / file name; "Untitled.md" is localized.
     var displayTitle: String {
@@ -121,13 +124,34 @@ final class EditorSession {
     }
 
     func register() {
-        Self.registry.removeAll { $0.session == nil || $0.session === self }
+        unregister()
+        guard let window else { return }
         Self.registry.append(WeakSession(session: self))
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.unregister() }
+        }
+    }
+
+    private func unregister() {
+        Self.registry.removeAll { $0.session == nil || $0.session === self }
+        if let closeObserver {
+            NotificationCenter.default.removeObserver(closeObserver)
+            self.closeObserver = nil
+        }
+    }
+
+    isolated deinit {
+        if let closeObserver {
+            NotificationCenter.default.removeObserver(closeObserver)
+        }
     }
 
     /// Sessions of the open editor windows.
     static var openSessions: [EditorSession] {
-        registry.compactMap(\.session).filter { $0.window?.isVisible == true }
+        registry.compactMap(\.session).filter { $0.window != nil }
     }
 
     /// Sessions in open windows that have unsaved changes.
@@ -203,15 +227,35 @@ final class EditorSession {
         }
     }
 
-    private func save(then continuation: (() -> Void)?) {
+    private func save(
+        then continuation: (() -> Void)?, overwrite: Bool = false
+    ) {
         do {
-            if try document.save() {
+            if try document.save(overwrite: overwrite) {
                 continuation?()
             } else {
                 startExport(then: continuation)
             }
+        } catch MarkdownDocument.SaveError.conflict {
+            afterConflict = continuation
+            hasSaveConflict = true
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    enum ConflictChoice {
+        case overwrite, saveAs, cancel
+    }
+
+    func resolveConflict(_ choice: ConflictChoice) {
+        let continuation = afterConflict
+        afterConflict = nil
+        hasSaveConflict = false
+        switch choice {
+        case .overwrite: save(then: continuation, overwrite: true)
+        case .saveAs: startExport(then: continuation)
+        case .cancel: break
         }
     }
 
@@ -226,6 +270,13 @@ final class EditorSession {
     func handleImport(_ result: Result<URL, Error>) {
         switch result {
         case let .success(url):
+            if let existing = Self.openSessions.first(where: {
+                $0 !== self && $0.document.represents(url)
+            }), let window = existing.window {
+                if window.isMiniaturized { window.deminiaturize(nil) }
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
             do {
                 try document.open(from: url)
                 reloadEditorText()

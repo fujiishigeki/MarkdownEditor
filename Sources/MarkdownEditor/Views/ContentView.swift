@@ -104,6 +104,27 @@ struct ContentView: View {
             ))
         }
         .alert(
+            Localization.format(
+                "“%@” was changed or deleted on disk.",
+                session.displayTitle
+            ),
+            isPresented: binding(\.hasSaveConflict)
+        ) {
+            Button(Localization.text("Overwrite"), role: .destructive) {
+                session.resolveConflict(.overwrite)
+            }
+            Button(Localization.text("Save As…")) {
+                session.resolveConflict(.saveAs)
+            }
+            Button(Localization.text("Cancel"), role: .cancel) {
+                session.resolveConflict(.cancel)
+            }
+        } message: {
+            Text(Localization.text(
+                "Save a copy to keep both versions."
+            ))
+        }
+        .alert(
             Localization.text("Error"),
             isPresented: Binding(
                 get: { session.errorMessage != nil },

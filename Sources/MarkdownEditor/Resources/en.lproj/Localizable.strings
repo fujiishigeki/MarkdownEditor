@@ -61,3 +61,7 @@
 "Close All" = "Close All";
 "Line %lld, Column %lld" = "Line %lld, Column %lld";
 "%lld characters selected" = "%lld characters selected";
+"“%@” was changed or deleted on disk." =
+    "“%@” was changed or deleted on disk.";
+"Overwrite" = "Overwrite";
+"Save a copy to keep both versions." = "Save a copy to keep both versions.";

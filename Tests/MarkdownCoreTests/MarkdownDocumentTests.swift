@@ -56,6 +56,68 @@ final class MarkdownDocumentTests: XCTestCase {
         XCTAssertFalse(try document.save())
     }
 
+    func testExternalEditRequiresExplicitOverwrite() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = MarkdownDocument(text: "abc")
+        try first.save(to: url)
+        let second = MarkdownDocument()
+        try second.open(from: url)
+        first.text = "xyz"
+        try first.save()
+        second.text = "local"
+        XCTAssertThrowsError(try second.save()) {
+            XCTAssertEqual($0 as? MarkdownDocument.SaveError, .conflict)
+        }
+        XCTAssertTrue(second.isDirty)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "xyz")
+        XCTAssertTrue(try second.save(overwrite: true))
+        XCTAssertFalse(second.isDirty)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "local")
+    }
+
+    func testDeletedFileCanBeSavedElsewhere() throws {
+        let manager = FileManager.default
+        let url = manager.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let copy = url.appendingPathExtension("md")
+        defer {
+            try? manager.removeItem(at: url)
+            try? manager.removeItem(at: copy)
+        }
+        let document = MarkdownDocument(text: "original")
+        try document.save(to: url)
+        try manager.removeItem(at: url)
+        document.text = "new"
+        XCTAssertThrowsError(try document.save()) {
+            XCTAssertEqual($0 as? MarkdownDocument.SaveError, .conflict)
+        }
+        XCTAssertFalse(manager.fileExists(atPath: url.path))
+        try document.save(to: copy)
+        XCTAssertEqual(document.fileURL, copy)
+        XCTAssertFalse(document.isDirty)
+    }
+
+    func testFileIdentityIncludesLinks() throws {
+        let manager = FileManager.default
+        let url = manager.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let link = url.appendingPathExtension("link")
+        defer {
+            try? manager.removeItem(at: link)
+            try? manager.removeItem(at: url)
+        }
+        let document = MarkdownDocument(text: "abc")
+        try document.save(to: url)
+        XCTAssertFalse(document.represents(link))
+        try manager.linkItem(at: url, to: link)
+        XCTAssertTrue(document.represents(link))
+        try manager.removeItem(at: link)
+        try manager.createSymbolicLink(at: link, withDestinationURL: url)
+        XCTAssertTrue(document.represents(link))
+    }
+
     func testCounts() {
         let document = MarkdownDocument()
         document.text = "one two\nthree"

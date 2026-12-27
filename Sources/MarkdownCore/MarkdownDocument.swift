@@ -75,15 +75,52 @@ public final class MarkdownDocument {
         fileURL = url
     }
 
-    @discardableResult
-    public func save() throws -> Bool {
+    /// Resolve aliases in paths and compare file IDs for hard links.
+    public func represents(_ url: URL) -> Bool {
         guard let fileURL else { return false }
-        try save(to: fileURL)
+        let current = fileURL.resolvingSymlinksInPath()
+        let other = url.resolvingSymlinksInPath()
+        if current == other { return true }
+        let manager = FileManager.default
+        guard let a = try? manager.attributesOfItem(atPath: current.path),
+              let b = try? manager.attributesOfItem(atPath: other.path),
+              let device = a[.systemNumber] as? NSNumber,
+              let inode = a[.systemFileNumber] as? NSNumber
+        else { return false }
+        return device == (b[.systemNumber] as? NSNumber)
+            && inode == (b[.systemFileNumber] as? NSNumber)
+    }
+
+    public enum SaveError: Error {
+        case conflict
+    }
+
+    @discardableResult
+    public func save(overwrite: Bool = false) throws -> Bool {
+        guard let fileURL else { return false }
+        try save(to: fileURL, overwrite: overwrite)
         return true
     }
 
-    public func save(to url: URL) throws {
-        try text.write(to: url, atomically: true, encoding: .utf8)
+    public func save(to url: URL, overwrite: Bool = false) throws {
+        let destination = url.resolvingSymlinksInPath()
+        var options: Data.WritingOptions = .atomic
+        if !overwrite {
+            if represents(url) {
+                // Compare bytes, including normalization-only edits.
+                do {
+                    let disk = try Data(contentsOf: destination)
+                    guard disk.elementsEqual(saved.text.utf8) else {
+                        throw SaveError.conflict
+                    }
+                } catch CocoaError.fileReadNoSuchFile {
+                    throw SaveError.conflict
+                }
+            } else {
+                options = .withoutOverwriting
+            }
+        }
+        try Data(text.utf8).write(to: destination, options: options)
         didSave(text, to: url)
     }
 

@@ -268,6 +268,7 @@ private struct InlineContentView: View {
     /// badges and the like flow on one line.
     private func groups(_ segments: [InlineSegment]) -> [Group] {
         var result: [Group] = []
+        var pending: [InlineImage] = []
         for segment in segments {
             switch segment {
             case var .text(text):
@@ -283,16 +284,16 @@ private struct InlineContentView: View {
                     text.removeSubrange(end..<text.endIndex)
                 }
                 if text.characters.isEmpty { continue }
+                if !pending.isEmpty {
+                    result.append(.images(pending))
+                    pending = []
+                }
                 result.append(.text(text))
             case let .image(image):
-                if case var .images(images)? = result.last {
-                    images.append(image)
-                    result[result.count - 1] = .images(images)
-                } else {
-                    result.append(.images([image]))
-                }
+                pending.append(image)
             }
         }
+        if !pending.isEmpty { result.append(.images(pending)) }
         return result
     }
 }
@@ -546,7 +547,17 @@ private struct InlineRenderer {
 /// Loads and caches images by URL for the preview.
 private final class ImageCache {
     static let shared = ImageCache()
-    private let images = NSCache<NSURL, NSImage>()
+    private final class Entry {
+        let image: NSImage
+        let modified: Date?
+
+        init(_ image: NSImage, modified: Date?) {
+            self.image = image
+            self.modified = modified
+        }
+    }
+
+    private let images = NSCache<NSURL, Entry>()
     private let budget = 64 * 1024 * 1024
 
     private init() {
@@ -554,9 +565,25 @@ private final class ImageCache {
         images.totalCostLimit = budget
     }
 
+    @concurrent
+    private static func modificationDate(_ url: URL) async -> Date? {
+        let attributes = try? FileManager.default.attributesOfItem(
+            atPath: url.resolvingSymlinksInPath().path
+        )
+        return attributes?[.modificationDate] as? Date
+    }
+
     func load(_ url: URL) async -> NSImage? {
         let key = url as NSURL
-        if let image = images.object(forKey: key) { return image }
+        let modified = url.isFileURL ? await Self.modificationDate(url) : nil
+        guard !Task.isCancelled else { return nil }
+        if let entry = images.object(forKey: key) {
+            let unchanged = modified != nil && modified == entry.modified
+            if !url.isFileURL || unchanged {
+                return entry.image
+            }
+            images.removeObject(forKey: key)
+        }
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               !Task.isCancelled,
               let image = NSImage(data: data) else { return nil }
@@ -565,7 +592,8 @@ private final class ImageCache {
         }
         let cost = max(Double(data.count), pixels * 4)
         if cost <= Double(budget) {
-            images.setObject(image, forKey: key, cost: Int(cost))
+            let entry = Entry(image, modified: modified)
+            images.setObject(entry, forKey: key, cost: Int(cost))
         }
         return image
     }
