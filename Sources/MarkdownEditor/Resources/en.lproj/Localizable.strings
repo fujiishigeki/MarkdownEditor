@@ -1,0 +1,62 @@
+"New" = "New";
+"Open…" = "Open…";
+"Save" = "Save";
+"Save As…" = "Save As…";
+"Close" = "Close";
+"Undo" = "Undo";
+"Redo" = "Redo";
+"Cut" = "Cut";
+"Copy" = "Copy";
+"Paste" = "Paste";
+"Delete" = "Delete";
+"Select All" = "Select All";
+"Hide Preview" = "Hide Preview";
+"Show Preview" = "Show Preview";
+"Enter Full Screen" = "Enter Full Screen";
+"About Markdown Editor" = "About Markdown Editor";
+"How to Write Markdown" = "How to Write Markdown";
+"Editor" = "Editor";
+"Unsaved" = "Unsaved";
+"Untitled.md" = "Untitled.md";
+"%lld words · %lld characters · %lld lines" =
+    "%lld words · %lld characters · %lld lines";
+"No Preview" = "No Preview";
+"Enter Markdown in the editor on the left." =
+    "Enter Markdown in the editor on the left.";
+"Image" = "Image";
+"Do you want to save the changes made to the document “%@”?" =
+    "Do you want to save the changes made to the document “%@”?";
+"Your changes will be lost if you don’t save them." =
+    "Your changes will be lost if you don’t save them.";
+"Don’t Save" = "Don’t Save";
+"Cancel" = "Cancel";
+"“%@” has unsaved changes. Quit anyway?" =
+    "“%@” has unsaved changes. Quit anyway?";
+"%lld documents have unsaved changes. Quit anyway?" =
+    "%lld documents have unsaved changes. Quit anyway?";
+"Your changes will be lost if you quit without saving." =
+    "Your changes will be lost if you quit without saving.";
+"Quit Anyway" = "Quit Anyway";
+"Error" = "Error";
+"OK" = "OK";
+"Headings: # to ###### or underline with === / ---" =
+    "Headings: # to ###### or underline with === / ---";
+"Bold: **bold**, italic: *italic*, strikethrough: ~~text~~" =
+    "Bold: **bold**, italic: *italic*, strikethrough: ~~text~~";
+"Code: `code`, or fence a block with ``` or ~~~" =
+    "Code: `code`, or fence a block with ``` or ~~~";
+"Link: [text](URL), autolink: <URL> or www.example.com" =
+    "Link: [text](URL), autolink: <URL> or www.example.com";
+"Image: ![alt](path or URL)" = "Image: ![alt](path or URL)";
+"Blockquote: start a line with >" = "Blockquote: start a line with >";
+"Lists: - or 1. (indent to nest), tasks: - [ ] / - [x]" =
+    "Lists: - or 1. (indent to nest), tasks: - [ ] / - [x]";
+"Tables: | column | (separator row second)" =
+    "Tables: | column | (separator row second)";
+"Horizontal rule: ---" = "Horizontal rule: ---";
+"HTML tags such as <kbd> or <br> work too" =
+    "HTML tags such as <kbd> or <br> work too";
+"Find…" = "Find…";
+"Close All" = "Close All";
+"Line %lld, Column %lld" = "Line %lld, Column %lld";
+"%lld characters selected" = "%lld characters selected";

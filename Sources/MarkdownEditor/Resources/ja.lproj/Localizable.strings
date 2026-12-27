@@ -1,0 +1,56 @@
+"New" = "新規";
+"Open…" = "開く…";
+"Save" = "保存";
+"Save As…" = "別名で保存…";
+"Close" = "閉じる";
+"Undo" = "取り消す";
+"Redo" = "やり直す";
+"Cut" = "カット";
+"Copy" = "コピー";
+"Paste" = "ペースト";
+"Delete" = "削除";
+"Select All" = "すべてを選択";
+"Hide Preview" = "プレビューを隠す";
+"Show Preview" = "プレビューを表示";
+"Enter Full Screen" = "フルスクリーンにする";
+"About Markdown Editor" = "Markdown Editor について";
+"How to Write Markdown" = "Markdown の書き方";
+"Editor" = "エディタ";
+"Unsaved" = "未保存";
+"Untitled.md" = "名称未設定.md";
+"%lld words · %lld characters · %lld lines" = "%lld 語 · %lld 文字 · %lld 行";
+"No Preview" = "プレビューなし";
+"Enter Markdown in the editor on the left." = "左のエディタに Markdown を入力してください。";
+"Image" = "画像";
+"Do you want to save the changes made to the document “%@”?" =
+    "書類“%@”に加えた変更内容を保存しますか?";
+"Your changes will be lost if you don’t save them." = "保存しないと、変更内容は失われます。";
+"Don’t Save" = "保存しない";
+"Cancel" = "キャンセル";
+"“%@” has unsaved changes. Quit anyway?" = "“%@”には保存されていない変更があります。終了しますか?";
+"%lld documents have unsaved changes. Quit anyway?" =
+    "%lld 個の書類に保存されていない変更があります。終了しますか?";
+"Your changes will be lost if you quit without saving." =
+    "保存せずに終了すると、変更内容は失われます。";
+"Quit Anyway" = "終了";
+"Error" = "エラー";
+"OK" = "OK";
+"Headings: # to ###### or underline with === / ---" =
+    "見出し: # 〜 ######、または === / --- で下線";
+"Bold: **bold**, italic: *italic*, strikethrough: ~~text~~" =
+    "太字: **太字**、斜体: *斜体*、取り消し線: ~~テキスト~~";
+"Code: `code`, or fence a block with ``` or ~~~" =
+    "コード: `code`、ブロックは ``` または ~~~ で囲む";
+"Link: [text](URL), autolink: <URL> or www.example.com" =
+    "リンク: [テキスト](URL)、自動リンク: <URL> または www.example.com";
+"Image: ![alt](path or URL)" = "画像: ![代替テキスト](パスまたは URL)";
+"Blockquote: start a line with >" = "引用: 行頭に >";
+"Lists: - or 1. (indent to nest), tasks: - [ ] / - [x]" =
+    "リスト: - または 1.(字下げで入れ子)、タスク: - [ ] / - [x]";
+"Tables: | column | (separator row second)" = "表: | 列 |(2行目に区切り行)";
+"Horizontal rule: ---" = "区切り線: ---";
+"HTML tags such as <kbd> or <br> work too" = "<kbd> や <br> などの HTML タグも使えます";
+"Find…" = "検索…";
+"Close All" = "すべてを閉じる";
+"Line %lld, Column %lld" = "%lld 行目、%lld 桁";
+"%lld characters selected" = "%lld 文字を選択";
