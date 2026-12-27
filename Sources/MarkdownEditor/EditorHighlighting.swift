@@ -33,7 +33,7 @@ final class EditorHighlighter {
 
     private weak var textView: NSTextView?
     private var scrollObserver: NSObjectProtocol?
-    private var runs: [MarkdownHighlighter.Run] = []
+    private var runs: [MarkdownHighlighter.Run]?
     /// The UTF-16 range colored for the current `runs`, if any.
     private var coloredRange: Range<Int>?
     private var isScheduled = false
@@ -55,6 +55,8 @@ final class EditorHighlighter {
 
     /// Recolors after the current event (edits arrive in bursts).
     func scheduleUpdate() {
+        // Scroll callbacks must not apply offsets from the previous edit.
+        runs = nil
         highlighting?.cancel()
         retry?.cancel()
         retry = nil
@@ -147,7 +149,8 @@ final class EditorHighlighter {
     /// Colors the visible lines and a margin around them, unless that
     /// is already done for the current runs.
     private func colorVisibleText() {
-        guard let layoutManager = textView?.textLayoutManager,
+        guard let runs,
+              let layoutManager = textView?.textLayoutManager,
               let content = layoutManager.textContentManager
         else { return }
         let documentStart = content.documentRange.location

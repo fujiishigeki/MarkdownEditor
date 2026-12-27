@@ -96,7 +96,7 @@ final class EditorSession {
         let source = String(newValue.characters)
         if !source.utf8.elementsEqual(document.text.utf8) {
             revision &+= 1
-            metrics = nil
+            // Keep the last counts visible until the new index is ready.
             document.text = source
         }
         highlighter.scheduleUpdate()
@@ -195,15 +195,23 @@ final class EditorSession {
     }
 
     func reviewChanges(_ completion: @escaping (Bool) -> Void) {
-        guard let window, window.attachedSheet == nil,
-              pendingAction == nil, !isExporting, !isImporting,
+        guard let window else {
+            completion(false)
+            return
+        }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        if let sheet = window.attachedSheet {
+            sheet.makeKeyAndOrderFront(nil)
+            completion(false)
+            return
+        }
+        guard pendingAction == nil, !isExporting, !isImporting,
               !hasSaveConflict, reviewResult == nil else {
             completion(false)
             return
         }
         reviewResult = completion
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        window.makeKeyAndOrderFront(nil)
         pendingAction = .review
     }
 

@@ -58,9 +58,53 @@ final class EditorBehaviorTests: XCTestCase {
         try doc.save(preserveLinks: true)
         XCTAssertTrue(doc.represents(other))
         XCTAssertEqual(try Data(contentsOf: other), Data("new".utf8))
+        doc.text = "second"
+        try doc.save()
+        XCTAssertEqual(try Data(contentsOf: other), Data("second".utf8))
+        XCTAssertTrue(doc.represents(other))
         try Data("external".utf8).write(to: other)
-        XCTAssertThrowsError(try doc.save(preserveLinks: true)) {
+        XCTAssertThrowsError(try doc.save()) {
             XCTAssertEqual($0 as? MarkdownDocument.SaveError, .conflict)
+        }
+    }
+
+    @MainActor
+    func testLinkApprovalExpiresOnReopenOrLinkChange() throws {
+        let manager = FileManager.default
+        let url = manager.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let other = url.appendingPathExtension("link")
+        let third = url.appendingPathExtension("third")
+        defer {
+            for item in [url, other, third] {
+                try? manager.removeItem(at: item)
+            }
+        }
+        let doc = MarkdownDocument(text: "first")
+        try doc.save(to: url)
+        try manager.linkItem(at: url, to: other)
+        try doc.save(preserveLinks: true)
+        try doc.open(from: url)
+        XCTAssertThrowsError(try doc.save()) {
+            XCTAssertEqual($0 as? MarkdownDocument.SaveError, .multipleLinks)
+        }
+        try doc.save(preserveLinks: true)
+        try manager.linkItem(at: url, to: third)
+        XCTAssertThrowsError(try doc.save()) {
+            XCTAssertEqual($0 as? MarkdownDocument.SaveError, .multipleLinks)
+        }
+    }
+
+    func testPreviewPointSize() {
+        let retina = PreviewPolicy.pointSize(
+            width: 200, height: 100, dpiX: 144, dpiY: 144
+        )
+        XCTAssertEqual(retina, CGSize(width: 100, height: 50))
+        for dpi: Double? in [nil, 0, -1, .nan, .infinity] {
+            let size = PreviewPolicy.pointSize(
+                width: 200, height: 100, dpiX: dpi, dpiY: 144
+            )
+            XCTAssertEqual(size, CGSize(width: 200, height: 50))
         }
     }
 

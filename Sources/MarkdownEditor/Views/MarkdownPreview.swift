@@ -593,9 +593,9 @@ private final class ImageCache {
             }
             images.removeObject(forKey: key)
         }
-        guard let bitmap = try? await PreviewImageLoader.load(url),
+        guard let (bitmap, size) = try? await PreviewImageLoader.load(url),
               !Task.isCancelled else { return nil }
-        let image = NSImage(cgImage: bitmap, size: .zero)
+        let image = NSImage(cgImage: bitmap, size: size)
         let cost = bitmap.bytesPerRow * bitmap.height
         if cost <= budget {
             let entry = Entry(image, modified: modified)

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Observation
 
@@ -28,6 +29,27 @@ public final class MarkdownDocument {
         MarkdownFileContents(text: text, hasBOM: hasUTF8BOM)
     }
     private var saved: Snapshot
+    @ObservationIgnored private var approvedLinks: LinkState?
+
+    /// A link can be removed and another added without changing the count.
+    /// Include the inode change time and refresh it after each write.
+    private struct LinkState: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let links: nlink_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        init?(_ handle: FileHandle) {
+            var info = stat()
+            guard fstat(handle.fileDescriptor, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+            links = info.st_nlink
+            seconds = info.st_ctimespec.tv_sec
+            nanoseconds = info.st_ctimespec.tv_nsec
+        }
+    }
 
     /// A clean, untitled document (the sample text by default).
     public init(text: String = SampleMarkdown.text) {
@@ -67,6 +89,7 @@ public final class MarkdownDocument {
     }
 
     public func newDocument() {
+        approvedLinks = nil
         hasUTF8BOM = false
         text = ""
         saved = snapshot
@@ -75,6 +98,7 @@ public final class MarkdownDocument {
 
     public func open(from url: URL) throws {
         let file = try MarkdownFileContents(data: Data(contentsOf: url))
+        approvedLinks = nil
         hasUTF8BOM = file.hasBOM
         text = file.text
         saved = snapshot
@@ -135,16 +159,23 @@ public final class MarkdownDocument {
                 options = .withoutOverwriting
             }
         }
+        var updatedLinks: LinkState?
         let bytes = contents.data
         let manager = FileManager.default
         if options == .atomic, manager.fileExists(atPath: destination.path),
            let links = try manager.attributesOfItem(
                atPath: destination.path
            )[.referenceCount] as? NSNumber, links.intValue > 1 {
-            guard preserveLinks else { throw SaveError.multipleLinks }
             // Replacing the inode would detach every other hard link.
             let handle = try FileHandle(forUpdating: destination)
             defer { try? handle.close() }
+            let state = LinkState(handle)
+            if !preserveLinks {
+                guard let state, state == approvedLinks, fileURL == url else {
+                    approvedLinks = nil
+                    throw SaveError.multipleLinks
+                }
+            }
             let original = try handle.readToEnd() ?? Data()
             func replace(_ data: Data) throws {
                 try handle.seek(toOffset: 0)
@@ -154,6 +185,7 @@ public final class MarkdownDocument {
             }
             do {
                 try replace(bytes)
+                updatedLinks = LinkState(handle)
             } catch {
                 try? replace(original)
                 throw error
@@ -162,6 +194,7 @@ public final class MarkdownDocument {
             try bytes.write(to: destination, options: options)
         }
         didSave(text, to: url)
+        approvedLinks = updatedLinks
     }
 
     /// Records that `savedText` was written to `url` by someone else
@@ -169,6 +202,7 @@ public final class MarkdownDocument {
     /// since that snapshot stay dirty.
     public func didSave(_ savedText: String, to url: URL) {
         fileURL = url
+        approvedLinks = nil
         saved = Snapshot(text: savedText)
     }
 }

@@ -6,7 +6,9 @@ enum PreviewImageLoader {
     private static let session = URLSession(configuration: .ephemeral)
 
     @concurrent
-    static func load(_ url: URL) async throws -> CGImage? {
+    static func load(_ url: URL) async throws
+        -> (bitmap: CGImage, size: CGSize)?
+    {
         let limit = PreviewPolicy.byteLimit
         let data: Data
         if url.isFileURL {
@@ -44,8 +46,14 @@ enum PreviewImageLoader {
         ) as? [CFString: Any],
               let width = info[kCGImagePropertyPixelWidth] as? Int,
               let height = info[kCGImagePropertyPixelHeight] as? Int,
-              PreviewPolicy.permitsSize(width: width, height: height)
+              PreviewPolicy.permitsSize(width: width, height: height),
+              let bitmap = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        let size = PreviewPolicy.pointSize(
+            width: bitmap.width, height: bitmap.height,
+            dpiX: info[kCGImagePropertyDPIWidth] as? Double,
+            dpiY: info[kCGImagePropertyDPIHeight] as? Double
+        )
+        return (bitmap, size)
     }
 }

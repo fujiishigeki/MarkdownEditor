@@ -23,6 +23,19 @@ public enum PreviewPolicy {
         return scheme == "https" || scheme == "http"
     }
 
+    /// ImageIO decodes pixels. AppKit lays out images in 72-point inches.
+    public static func pointSize(
+        width: Int, height: Int, dpiX: Double?, dpiY: Double?
+    ) -> CGSize {
+        func points(_ pixels: Int, _ dpi: Double?) -> Double {
+            let fallback = Double(pixels)
+            guard let dpi, dpi.isFinite, dpi > 0 else { return fallback }
+            let result = fallback * 72 / dpi
+            return result.isFinite && result > 0 ? result : fallback
+        }
+        return CGSize(width: points(width, dpiX), height: points(height, dpiY))
+    }
+
     public static let byteLimit = 10 * 1024 * 1024
 
     public static func permitsSize(width: Int, height: Int) -> Bool {
