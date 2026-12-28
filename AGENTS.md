@@ -38,7 +38,11 @@ MIT License (`LICENSE`).
   formatter, or CI configured — do not invent one.
 - `./build_app.sh` builds a release `Markdown Editor.app` in the
   project root, replacing the existing one; run it with
-  `open "Markdown Editor.app"`. The application menu (app name /
+  `open "Markdown Editor.app"`. `./release.sh` runs it, then signs
+  (Developer ID, hardened runtime), builds
+  `MarkdownEditor-<version>.dmg`, and notarizes and staples it
+  (`SKIP_NOTARIZE=1` signs only). Signing must stay the last change
+  to the bundle. The application menu (app name /
   About / Quit) only appears in the bundle: a raw `swift run` binary
   has no `Info.plist`, so AppKit omits it.
 - App icon source is `Assets/AppIcon.svg`; `build_app.sh` renders it

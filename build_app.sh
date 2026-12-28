@@ -54,7 +54,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key>
     <string>MarkdownEditor</string>
     <key>CFBundleIdentifier</key>
-    <string>com.example.markdowneditor</string>
+    <string>com.github.fujiishigeki.MarkdownEditor</string>
     <key>CFBundleName</key>
     <string>Markdown Editor</string>
     <key>CFBundleDisplayName</key>

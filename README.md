@@ -26,6 +26,14 @@ no `Info.plist`, so AppKit omits the application menu.
 open "Markdown Editor.app"
 ```
 
+To distribute the app, `./release.sh` signs it with a Developer ID
+Application certificate, packs it into `MarkdownEditor-<version>.dmg`,
+and notarizes and staples the disk image. Store notary credentials
+once with `xcrun notarytool store-credentials notary --apple-id <Apple
+ID> --team-id <Team ID>`. Set `SIGN_ID` to choose the identity,
+`NOTARY_PROFILE` for another keychain profile, or `SKIP_NOTARIZE=1` to
+sign only.
+
 The menus and UI are available in English and Japanese, following the
 system language (run the `.app` bundle to get AppKit's own menu items
 localized too). A sample document is shown on launch. All actions are
