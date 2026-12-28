@@ -1,13 +1,14 @@
 #!/bin/sh
-# Bundle a release build of the executable into Markdown Editor.app.
+# Bundle a release build of the executable into
+# build/Markdown Editor.app.
 # A raw binary (swift run) has no Info.plist, so the application menu
 # is not shown. Run the bundled app instead.
 set -eu
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 APP_NAME="Markdown Editor"
-APP_DIR="$APP_NAME.app"
+APP_DIR="build/$APP_NAME.app"
 BIN_DIR="$APP_DIR/Contents/MacOS"
 RES_DIR="$APP_DIR/Contents/Resources"
 

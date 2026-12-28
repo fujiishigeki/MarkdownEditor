@@ -1,7 +1,7 @@
 import Foundation
 
-/// Looks up user-facing text in `Resources/<language>.lproj`
-/// (DigitalClock pattern). Keys are the English text.
+/// Looks up user-facing text in `Resources/<language>.lproj`.
+/// Keys are the English text.
 enum Localization {
     // The app embeds the tables directly. SwiftPM uses a resource bundle.
     static let bundle: Bundle = Bundle.main.bundleURL.pathExtension == "app"

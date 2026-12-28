@@ -10,8 +10,10 @@ MIT License (`LICENSE`).
   target without updating `README.md` and re-checking 27-only APIs
   (e.g. `findNavigator` and the `AttributedString` `TextEditor` are
   macOS 26+, `defaultWindowPlacement` macOS 15+).
-- Structure and conventions follow the sibling `../DigitalClock`
-  project ("DigitalClock pattern" below).
+- Besides the standard SwiftPM layout, scripts live in `scripts/`
+  and all generated output (app bundle, disk image) in `build/`, so
+  the root holds only sources, one ignore rule covers the output,
+  and `rm -rf build` cleans it.
 
 ## Coding and Commit Guidelines
 
@@ -36,22 +38,21 @@ MIT License (`LICENSE`).
 - Verified commands (Xcode 27.3 / Swift 6.4.4): `swift build`,
   `swift test`, `swift run MarkdownEditor`. There is no lint,
   formatter, or CI configured — do not invent one.
-- `./build_app.sh` builds a release `Markdown Editor.app` in the
-  project root, replacing the existing one; run it with
-  `open "Markdown Editor.app"`. `./release.sh` runs it, then signs
-  (Developer ID, hardened runtime), builds
-  `MarkdownEditor-<version>.dmg`, and notarizes and staples it
+- `scripts/build-app.sh` builds a release
+  `build/Markdown Editor.app`, replacing the existing one; run it
+  with `open "build/Markdown Editor.app"`. `scripts/release.sh`
+  runs it, then signs (Developer ID, hardened runtime), builds
+  `build/MarkdownEditor-<version>.dmg`, and notarizes and staples it
   (`SKIP_NOTARIZE=1` signs only). Signing must stay the last change
-  to the bundle. The application menu (app name /
-  About / Quit) only appears in the bundle: a raw `swift run` binary
+  to the bundle. The application menu (app name / About / Quit)
+  only appears in the bundle: a raw `swift run` binary
   has no `Info.plist`, so AppKit omits it.
-- App icon source is `Assets/AppIcon.svg`; `build_app.sh` renders it
-  with `rsvg-convert` and packs it with `iconutil` into
+- App icon source is `Assets/AppIcon.svg`; `scripts/build-app.sh`
+  renders it with `rsvg-convert` and packs it with `iconutil` into
   `Contents/Resources/AppIcon.icns` (`CFBundleIconFile` = `AppIcon`).
   Without those tools the bundle is still built, but iconless.
 - Edit sources under `Sources/` and `Tests/`. `.build/` and
-  `Markdown Editor.app` are generated output; do not edit or commit
-  them.
+  `build/` are generated output; do not edit or commit them.
 - To check preview layout without the GUI, copy
   `MarkdownPreview.swift` into a scratch package depending on
   `MarkdownCore` and render it with `ImageRenderer`. Gotcha:
@@ -97,7 +98,7 @@ MIT License (`LICENSE`).
   by `AppDelegate.applicationShouldTerminate`. Close windows with
   `EditorSession.requestClose()`, never `NSWindow.close()` directly.
 - Menus are defined in `EditorCommands` (`.commands` in
-  `MarkdownEditorApp`, DigitalClock-style `CommandGroup`s). There is
+  `MarkdownEditorApp`, as `CommandGroup`s). There is
   no toolbar — all actions and shortcuts live in the menu bar only.
   Items carry SF Symbols (shown in menus on macOS 26+). Replace, don't
   append to, SwiftUI's groups: `.saveItem` (its own Close / Close All
@@ -116,8 +117,8 @@ MIT License (`LICENSE`).
   reader/writer semantics — check `fileImporter`/`fileExporter`
   overloads before migrating.
 - Keep English and Japanese UI strings in sync in the `en.lproj` and
-  `ja.lproj` directories under `Sources/MarkdownEditor/Resources/`
-  (DigitalClock pattern). Keys are the English text; use
+  `ja.lproj` directories under `Sources/MarkdownEditor/Resources/`.
+  Keys are the English text; use
   `Localization.text` for labels and `Localization.format` for
   `%@` / `%lld` strings — never bare SwiftUI string literals, which
   would miss the SwiftPM resource bundle under `swift run`.

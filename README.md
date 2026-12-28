@@ -22,12 +22,13 @@ Editor" / "Quit"), run the app as a `.app` bundle. A raw binary has
 no `Info.plist`, so AppKit omits the application menu.
 
 ```sh
-./build_app.sh  # build a release version and create Markdown Editor.app
-open "Markdown Editor.app"
+scripts/build-app.sh  # build a release version as build/*.app
+open "build/Markdown Editor.app"
 ```
 
-To distribute the app, `./release.sh` signs it with a Developer ID
-Application certificate, packs it into `MarkdownEditor-<version>.dmg`,
+To distribute the app, `scripts/release.sh` signs it with a Developer
+ID Application certificate, packs it into
+`build/MarkdownEditor-<version>.dmg`,
 and notarizes and staples the disk image. Store notary credentials
 once with `xcrun notarytool store-credentials notary --apple-id <Apple
 ID> --team-id <Team ID>`. Set `SIGN_ID` to choose the identity,

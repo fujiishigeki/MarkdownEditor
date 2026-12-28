@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build, sign, notarize and staple a distributable disk image,
-# MarkdownEditor-<version>.dmg, in the project root.
+# build/MarkdownEditor-<version>.dmg.
 #
 # Requirements (one-time setup):
 # - A "Developer ID Application" certificate in the keychain.
@@ -15,10 +15,10 @@
 #   SKIP_NOTARIZE   set to 1 to sign only (for a local test)
 set -eu
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 APP_NAME="Markdown Editor"
-APP_DIR="$APP_NAME.app"
+APP_DIR="build/$APP_NAME.app"
 NOTARY_PROFILE="${NOTARY_PROFILE:-notary}"
 SKIP_NOTARIZE="${SKIP_NOTARIZE:-0}"
 
@@ -34,7 +34,7 @@ if [ -z "$SIGN_ID" ]; then
 fi
 echo "Signing as: $SIGN_ID"
 
-./build_app.sh
+scripts/build-app.sh
 
 PLIST="$APP_DIR/Contents/Info.plist"
 VERSION="$(/usr/libexec/PlistBuddy \
@@ -44,10 +44,10 @@ BUNDLE_ID="$(/usr/libexec/PlistBuddy \
 case "$BUNDLE_ID" in
 com.example.*)
     echo "warning: CFBundleIdentifier is the placeholder" \
-        "$BUNDLE_ID; change it in build_app.sh" >&2
+        "$BUNDLE_ID; change it in scripts/build-app.sh" >&2
     ;;
 esac
-DMG="MarkdownEditor-$VERSION.dmg"
+DMG="build/MarkdownEditor-$VERSION.dmg"
 
 # Sign the app with the hardened runtime and a secure timestamp,
 # both required for notarization.
