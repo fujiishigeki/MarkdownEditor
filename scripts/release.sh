@@ -13,6 +13,8 @@
 #                   "Developer ID Application" identity found)
 #   NOTARY_PROFILE  notarytool keychain profile (default: notary)
 #   SKIP_NOTARIZE   set to 1 to sign only (for a local test)
+#   PUBLISH         set to 1 to publish the notarized DMG via gh
+#                   (push the release commit first)
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -87,3 +89,10 @@ spctl --assess --type open --context context:primary-signature \
     --verbose "$DMG"
 
 echo "Created $DMG"
+
+if [ "${PUBLISH:-0}" = 1 ]; then
+    gh release create "v$VERSION" "$DMG" \
+        --target "$(git rev-parse HEAD)" \
+        --title "$APP_NAME $VERSION" \
+        --generate-notes
+fi
